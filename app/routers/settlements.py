@@ -9,6 +9,7 @@ from app.security import current_user
 
 router = APIRouter()
 
+
 @router.post("/groups/{group_id}/settle")
 def settle(
     group_id: int,
@@ -21,8 +22,7 @@ def settle(
     current_user(authorization)
 
     execute(
-        "UPDATE users SET balance_cents = balance_cents - ? "
-        "WHERE email = ?",
+        "UPDATE users SET balance_cents = balance_cents - ? WHERE email = ?",
         (int(amount * 100), from_user),
     )
     execute(
@@ -34,7 +34,12 @@ def settle(
         # notify the preferred service
         requests.post(
             webhook_url,
-            json={"group": group_id, "from": from_user, "to": to_user, "amount": amount},
+            json={
+                "group": group_id,
+                "from": from_user,
+                "to": to_user,
+                "amount": amount,
+            },
             timeout=5,
         )
     return {"settled": True}

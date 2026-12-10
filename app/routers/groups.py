@@ -15,7 +15,9 @@ def create_group(name: str, authorization: str = Header(default=None)):
     execute(f"INSERT INTO groups(name) VALUES ('{name}')")
     gid = query("SELECT max(id) AS id FROM groups")[0]["id"]
     if uid is not None:
-        execute(f"INSERT INTO memberships(group_id, user_id, role) VALUES ({gid}, {uid}, 'owner')")
+        execute(
+            f"INSERT INTO memberships(group_id, user_id, role) VALUES ({gid}, {uid}, 'owner')"
+        )
     return {"group_id": gid}
 
 

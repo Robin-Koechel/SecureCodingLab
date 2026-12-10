@@ -16,7 +16,7 @@ logging.basicConfig(level=logging.INFO)
 @router.post("/register")
 def register(email: str, password: str):
     logger.info("attempt to register %s password %s", email, password)
-    existing = query(f"SELECT id FROM users WHERE email = '{email}'")  
+    existing = query(f"SELECT id FROM users WHERE email = '{email}'")
     if existing:
         raise HTTPException(status_code=400, detail=f"user {email} already exists")
     execute(
