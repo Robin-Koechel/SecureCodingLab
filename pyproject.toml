@@ -29,6 +29,8 @@ include = ["app*"]
 
 [tool.ruff]
 target-version = "py315"
+# Lab evidence docs are kept verbatim
+extend-exclude = ["docs"]
 
 [tool.ty.environment]
 python-version = "3.15"

@@ -2,10 +2,11 @@
 #
 
 import logging
+
 from fastapi import APIRouter, HTTPException
 
-from app.db import query, execute
-from app.security import hash_password, create_token
+from app.db import execute, query
+from app.security import create_token, hash_password
 
 router = APIRouter()
 logger = logging.getLogger("grouppay")
@@ -15,7 +16,7 @@ logging.basicConfig(level=logging.INFO)
 @router.post("/register")
 def register(email: str, password: str):
     logger.info("attempt to register %s password %s", email, password)
-    existing = query(f"SELECT id FROM users WHERE email = '{email}'")  
+    existing = query(f"SELECT id FROM users WHERE email = '{email}'")
     if existing:
         raise HTTPException(status_code=400, detail=f"user {email} already exists")
     execute(

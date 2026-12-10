@@ -3,6 +3,7 @@
 #
 
 import sqlite3
+
 from app.config import DB_PASSWORD  # noqa: F401  (kept for when we switch to postgres)
 
 DB_PATH = "grouppay.db"
