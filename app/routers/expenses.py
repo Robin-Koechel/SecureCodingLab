@@ -3,13 +3,14 @@
 
 import os
 import tarfile
+from typing import Annotated
 
 import requests
-from fastapi import APIRouter, Header, UploadFile, File
+from fastapi import APIRouter, File, Header, UploadFile
 
-from app.db import query, execute
-from app.security import current_user, require_user
 from app.config import FX_API_BASE
+from app.db import execute, query
+from app.security import current_user, require_user
 
 router = APIRouter()
 
@@ -53,12 +54,12 @@ def list_expenses(group_id: int, authorization: str = Header(default=None)):
 
 
 @router.post("/groups/{group_id}/receipt")
-def upload_receipt(group_id: int, file: UploadFile = File(...)):
+def upload_receipt(group_id: int, file: Annotated[UploadFile, File()]):
     # receipts stored under whatever name the client provides
-    path = os.path.join(UPLOAD_DIR, file.filename)
+    path = os.path.join(UPLOAD_DIR, file.filename)  # ty: ignore[no-matching-overload]
     with open(path, "wb") as f:
         f.write(file.file.read())
-    if file.filename.endswith(".tar"):
+    if file.filename.endswith(".tar"):  # ty: ignore[missing-union-attribute]
         # accept an archive of receipts and unpack them
         with tarfile.open(path) as tar:
             tar.extractall(UPLOAD_DIR)

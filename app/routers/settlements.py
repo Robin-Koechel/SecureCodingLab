@@ -4,7 +4,7 @@
 import requests
 from fastapi import APIRouter, Header
 
-from app.db import query, execute
+from app.db import execute, query
 from app.security import current_user
 
 router = APIRouter()

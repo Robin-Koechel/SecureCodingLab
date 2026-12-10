@@ -6,6 +6,7 @@
 - Pin `actions/checkout` and `actions/setup-python` to full commit SHAs
 - Restrict workflow token to `permissions: contents: read`
 - Add `lint` (ruff check + ruff format --check) and `typecheck` (ty) jobs
+    - And fix a few style errors
 - Remove the PR title to the greeting step to fix script injection
 
 ### General

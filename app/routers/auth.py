@@ -2,10 +2,11 @@
 #
 
 import logging
+
 from fastapi import APIRouter, HTTPException
 
-from app.db import query, execute
-from app.security import hash_password, create_token
+from app.db import execute, query
+from app.security import create_token, hash_password
 
 router = APIRouter()
 logger = logging.getLogger("grouppay")

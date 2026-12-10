@@ -1,7 +1,6 @@
 # tests/conftest.py — shared fixtures
 # TODO: add a fixture that creates a fresh test DB per test
 # and an authorized-client fixture once auth lands.
-import os
 import pytest
 
 
