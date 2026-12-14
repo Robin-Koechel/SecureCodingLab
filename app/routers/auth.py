@@ -6,6 +6,7 @@ import logging
 from fastapi import APIRouter, HTTPException
 
 from app.db import execute, query
+from app.models import CredentialsIn
 from app.security import create_token, hash_password
 
 router = APIRouter()
@@ -14,7 +15,8 @@ logging.basicConfig(level=logging.INFO)
 
 
 @router.post("/register")
-def register(email: str, password: str):
+def register(credentials: CredentialsIn):
+    email, password = credentials.email, credentials.password
     logger.info("attempt to register %s password %s", email, password)
     existing = query(f"SELECT id FROM users WHERE email = '{email}'")
     if existing:
@@ -26,7 +28,8 @@ def register(email: str, password: str):
 
 
 @router.post("/login")
-def login(email: str, password: str):
+def login(credentials: CredentialsIn):
+    email, password = credentials.email, credentials.password
     rows = query(f"SELECT id, password_hash FROM users WHERE email = '{email}'")
     if not rows:
         raise HTTPException(status_code=404, detail="user not found")

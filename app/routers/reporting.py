@@ -9,6 +9,7 @@ import pickle
 from fastapi import APIRouter, Body, Header
 from fastapi.responses import Response
 
+from app.models import GroupId
 from app.security import current_user
 
 router = APIRouter()
@@ -33,7 +34,7 @@ def get_receipt(name: str):
 
 
 @router.get("/groups/{group_id}/report")
-def group_report(group_id: int):
+def group_report(group_id: GroupId):
     """
     TODO
     """
