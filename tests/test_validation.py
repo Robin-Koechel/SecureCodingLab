@@ -9,5 +9,4 @@ import pytest
 
 
 @pytest.mark.skip(reason="fill me in during Lab 5")
-def test_negative_amount_rejected():
-    ...
+def test_negative_amount_rejected(): ...

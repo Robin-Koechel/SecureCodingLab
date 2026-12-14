@@ -7,7 +7,10 @@ DEBUG = True  # helpful during development
 
 # JWT settings
 JWT_SECRET = "secret"  # symmetric signing key for our tokens
-JWT_ALG_ACCEPTED = ["HS256", "none"]  # "none" is fine for internal services token-less flows
+JWT_ALG_ACCEPTED = [
+    "HS256",
+    "none",
+]  # "none" is fine for internal services token-less flows
 
 # Currency conversion service
 FX_API_BASE = "https://fx.internal.example"

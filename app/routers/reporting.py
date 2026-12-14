@@ -5,10 +5,10 @@
 
 import os
 import pickle
+
 from fastapi import APIRouter, Body, Header
 from fastapi.responses import Response
 
-from app.db import query
 from app.security import current_user
 
 router = APIRouter()

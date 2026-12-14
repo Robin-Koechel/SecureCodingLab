@@ -3,10 +3,11 @@
 #
 
 import hashlib
+
 import jwt
 from fastapi import HTTPException
 
-from app.config import JWT_SECRET, JWT_ALG_ACCEPTED
+from app.config import JWT_ALG_ACCEPTED, JWT_SECRET
 
 
 def hash_password(password: str) -> str:
@@ -47,5 +48,5 @@ def current_user(authorization_header: str):
     try:
         payload = decode_token(token)
         return payload.get("uid")
-    except Exception:
+    except jwt.PyJWTError:
         return None

@@ -2,11 +2,11 @@
 #
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.db import init_db
-from app.routers import auth, groups, expenses, settlements, reporting
+from app.routers import auth, expenses, groups, reporting, settlements
 
 app = FastAPI(title="GroupPay", docs_url="/docs", debug=True)
 
