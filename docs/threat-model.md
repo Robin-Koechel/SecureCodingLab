@@ -23,7 +23,7 @@ flowchart LR
     subgraph Z1["Zone 1: GroupPay host (trusted)"]
         API["GroupPay API<br/>FastAPI · app/"]
         ENV[("Config & secrets<br/>env / .env")]
-        DB[("SQLite DB<br/>grouppay.db<br/>users · groups · memberships · expenses")]
+        DB[("SQLite DB<br/>grouppay.db<br/>users · groups · memberships ·<br/>expenses · settlements · audit")]
         FS[("Receipt storage<br/>uploads/")]
         LOG[("Application &<br/>audit logs")]
     end
@@ -113,7 +113,7 @@ the control and its test are merged.
 | T-04 | S | **Stolen token usable until expiry after logout.** There is no server-side denylist. | Design decision (stateless JWT) | **Accept** | A denylist would make the JWT stateful, which is exactly what we chose against. The window is bounded to ≤15 min by T-03. Membership is checked live (R-12), so removal from a group takes effect immediately even if the token is still valid. Re-evaluate if a browser frontend with long sessions is added. | R-02, R-12 | Accepted |
 | T-05 | I | **Offline password cracking.** Unsalted MD5 hashes fall to rainbow tables after any DB leak. | `app/security.py::hash_password` | Mitigate | Argon2id (`argon2-cffi`), with a documented one-time reset or rehash on login. | R-04 | Open |
 | T-06 | I | **Account enumeration.** Login answers 404 "user not found" vs 401 "bad password", and register says "user X already exists". | `app/routers/auth.py::login`, `::register` | Mitigate | Same 401 body for both login failures, with a dummy hash check against timing differences. Register returns a generic answer. | R-05 | Open |
-| T-07 | S, D | **Online brute force / credential stuffing** against `/api/login`. | `app/routers/auth.py::login` (no throttle) | Mitigate | Per email+IP failure counter, 429 after 5 failures in 15 min. Implemented in the app so it is testable, with no proxy dependency. | R-06 | Open |
+| T-07 | S, D | **Online brute force / credential stuffing** against `/api/login`. | `app/routers/auth.py::login` (no throttle) | Mitigate | Two DB-backed counters: per email+IP (5 failures / 15 min) against brute force, and per IP across all emails (20 failures / 15 min) against password spraying. Both return 429. Implemented in the app so they are testable, with no proxy dependency (SDR F-04). | R-06 | Open |
 | T-08 | I, E | **Unauthenticated access to protected routes.** Several handlers call `current_user()` and ignore the result, or call nothing at all. | `expenses.py::add_expense`, `::upload_receipt`, `settlements.py::settle`, `::balances`, `reporting.py::import_report`, `::get_receipt`, `main.py::admin_refund` | Mitigate | Central `require_user` dependency. A route-inventory test fails if a new route is anonymous by accident. | R-01 | Open |
 
 ### 2.2 Client ↔ API (TB1): authorization
@@ -132,8 +132,11 @@ the control and its test are merged.
 |---|---|---|---|---|---|---|---|
 | T-14 | T | **Money tampering with invalid amounts.** A negative amount (`-500`) reverses debts. `NaN`/`inf` poisons balances. Float rounding creates or destroys cents. | `expenses.py::add_expense`, `settlements.py::settle`, `main.py::admin_refund` (`amount: float`) | Mitigate | A `Money` type: Decimal, >0, ≤100000.00, at most 2 decimals, frozen. Integer cents for storage and arithmetic. | R-14, R-16 | Open |
 | T-15 | T | **Expense in an empty group silently disappears.** With 0 members, `share = 0` and the response looks like success. | `expenses.py::add_expense` | Mitigate | Raise a business error (409) and store nothing. | R-16 | Open |
-| T-16 | S, T | **Settlement on behalf of someone else.** `from_user` is a free parameter, so any caller can debit any user, including non-members and nonexistent emails. | `settlements.py::settle` | Mitigate | `from_user` comes from the token, `to_user` must be a member of the group, and both updates run in one transaction that rolls back on 0 affected rows. | R-18 | Open |
+| T-16 | S, T | **Settlement on behalf of someone else.** `from_user` is a free parameter, so any caller can debit any user, including non-members and nonexistent emails. | `settlements.py::settle` | Mitigate | `from_user` comes from the token, `to_user` must be a member of the group, and the settlement is one ledger row written in a single transaction. | R-18 | Open |
 | T-17 | T, R | **Payer spoofing and homoglyph identities.** `payer` and `payer_email` are free text, so expenses can be attributed to people outside the group or to look-alike names (`аlice` with Cyrillic `а`). | `expenses.py::add_expense` | Mitigate | The payer must be a current member, identifiers follow an allowlist, and `payer_email` is dropped from the request. | R-17 | Open |
+| T-40 | I, T | **Global balances leak across groups and mix debts** (SDR F-01). `users.balance_cents` is one number per user, so `/groups/{id}/balances` shows money owed in other groups, and a settlement in G can cancel a debt from H. | `app/db.py` (users table), `settlements.py::settle`, `::balances` | Mitigate | Drop the global column. Balances are derived per group from that group's expenses and settlements, so there is no second copy of state that can drift. | R-28, R-07 | Open |
+| T-41 | T, R | **A member invents debts** (SDR F-02). Mallory records "Mallory paid 100000", every other member now owes her, and nobody can prove who entered it. | `expenses.py::add_expense` | Mitigate (trace) + **Accept** (residual) | `created_by` is stored from the token and every expense writes an audit record. A group is a circle of people who know each other. Requiring the payer to confirm would need a pending/confirmed state machine for little gain. The residual risk is accepted: disputes are resolved socially using the audit trail. | R-17 | Open |
+| T-42 | T | **Report import bypasses business rules** (SDR F-03). Removing pickle alone leaves a JSON path that writes expenses without the `Money`, empty-group and payer checks. | `reporting.py::import_report` | Mitigate | Every row goes through the same domain types and membership checks as `POST /expenses`, with at most 500 rows, all-or-nothing in one transaction. | R-22, R-14 – R-17 | Open |
 
 ### 2.4 API ↔ Database (TB2)
 
@@ -193,7 +196,7 @@ the control and its test are merged.
 | T-31 | I | **Information disclosure in errors.** The global handler returns `str(exc)`, and `debug=True` exposes tracebacks, SQL and paths. | `main.py::on_error`, `FastAPI(debug=True)` | Mitigate | Generic 500 with a `request_id`; details go to the log only, and debug is off by default. | R-24 | Open |
 | T-32 | I | **Passwords in logs.** Registration logs the plaintext password. | `auth.py::register` | Mitigate | Structured logging with an explicit field allowlist, enforced by a `caplog` test. | R-25 | Open |
 | T-33 | R, T | **Log injection.** User text with `\n` forges extra log entries and corrupts the audit trail. | Any log call with user input | Mitigate | JSON-structured logs (newlines get escaped), and reject control characters in identifiers. | R-25, R-17 | Open |
-| T-34 | R | **Repudiation of money movements.** There is no audit record of who settled or refunded what. | `settlements.py::settle`, `main.py::admin_refund` | Mitigate | Audit event with actor, group, operation, amount, result and request_id. | R-10, R-24 | Open |
+| T-34 | R | **Repudiation of money movements.** There is no audit record of who added an expense, settled or refunded what. | `expenses.py::add_expense`, `settlements.py::settle`, `main.py::admin_refund` | Mitigate | Audit event with actor, group, operation, amount, result and request_id. | R-10, R-17, R-24 | Open |
 
 ### 2.10 Browser-facing surface (TB1)
 
@@ -221,6 +224,7 @@ the control and its test are merged.
 |---|---|---|---|
 | T-04 Token valid until expiry after logout | Accepted | `exp` ≤ 15 min; membership checked live per request | A browser frontend with long sessions is added |
 | T-19 Unencrypted SQLite file | Accepted | Argon2 hashes; one field Fernet-encrypted with the key outside the DB; no public deployment | Before any real deployment |
+| T-41 A member invents debts (residual) | Accepted | `created_by` + audit record per expense; amount cap 100000.00 | Groups of strangers become a use case, or disputes are reported |
 
 Everything else is mitigated or eliminated. If a control turns out to be
 infeasible, it has to be moved into this table with a reason. It must not just

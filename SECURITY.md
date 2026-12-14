@@ -76,6 +76,9 @@ R-05 A failed login for an unknown email and a failed login for a wrong password
      401 {"detail":"invalid email or password"} with identical bodies.
 R-06 After 5 failed logins for the same email from the same client IP within 15 minutes,
      further attempts get 429 until the window passes, even with the correct password.
+     Independently, after 20 failed logins from the same client IP within 15 minutes,
+     across any emails (password spraying), further logins from that IP get 429. The
+     counters live in the database, so a restart does not reset them.
 ```
 
 ### Authorization
@@ -112,13 +115,19 @@ R-16 Splitting an expense conserves money: the sum of the per-member shares in c
      zero members is rejected with 409, and nothing is stored.
 R-17 The payer of an expense must be a current member of the group; otherwise 422. Payer
      identifiers outside the documented allowlist (length, characters, no control
-     characters or homoglyphs such as Cyrillic "а" U+0430) return 422.
-R-18 A settlement always debits the authenticated caller (from_user is taken from the token,
-     never from a parameter). to_user must be another member of the same group; otherwise
-     422. Debit and credit happen in one transaction: if either update affects 0 rows, both
-     roll back, the response is an error, and all balances are unchanged.
+     characters or homoglyphs such as Cyrillic "а" U+0430) return 422. Every stored expense
+     records created_by (the uid from the token, never a parameter) separately from the
+     payer, and writes an audit record with actor, group, payer, amount and request_id.
+R-18 A settlement always comes from the authenticated caller (from_user is taken from the
+     token, never from a parameter). to_user must be another member of the same group;
+     otherwise 422. The settlement is stored as one row in G's ledger, in a single
+     transaction. On any failure nothing is stored, the response is an error, and all
+     balances are unchanged.
 R-19 A settlement makes no outbound network request. The webhook_url parameter no longer
      exists (a test asserts no HTTP client call happens during settle).
+R-28 Balances are group-scoped. The balances of group G are derived only from G's expenses
+     and settlements; there is no global per-user balance. A debt recorded in group H
+     never changes, or shows up in, the balances of group G.
 ```
 
 ### Files, imports and outbound calls
@@ -135,7 +144,10 @@ R-21 Receipt downloads require membership of the receipt's group (R-07). They ar
      path in the body.
 R-22 Report import accepts only JSON matching the report schema. Bodies over 1 MB return
      413; invalid JSON or schema violations return 422. A pickle payload returns 422 and
-     executes nothing (the proof file from Lab 7 is not created).
+     executes nothing (the proof file from Lab 7 is not created). Imported rows are written
+     as expenses of the target group, and each row passes the same checks as
+     POST /expenses (R-14 – R-17). An import has at most 500 rows and is all-or-nothing: if
+     any row is invalid, the response is 422 and no row is stored.
 R-23 FX calls go only to the configured HTTPS base URL, with a timeout of at most 3 s. A
      rate that is missing, not a positive Decimal, or outside a sanity bound, as well as a
      timeout or a non-200 answer, makes the expense request fail with 503, and nothing is
@@ -175,7 +187,7 @@ R-27 CI runs with permissions: contents: read, every third-party action is pinne
 | R-07 – R-12 | `tests/test_authz.py` (anonymous / non-member / member / owner / sibling-group matrix) |
 | R-13 | `tests/test_sqli.py`, Semgrep CI job |
 | R-14 – R-17 | `tests/test_validation.py` (exists, to be extended), `tests/test_money.py` (Hypothesis) |
-| R-18, R-19 | `tests/test_settlements.py` |
+| R-18, R-19, R-28 | `tests/test_settlements.py`, `tests/test_balances.py` |
 | R-20, R-21 | `tests/test_receipts.py` |
 | R-22 | `tests/test_report_import.py` |
 | R-23 | `tests/test_fx.py` (FX client mocked) |

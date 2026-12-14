@@ -26,3 +26,9 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 pytest
 ```
+
+## Security
+
+- [`SECURITY.md`](SECURITY.md): scope, roles, assets and testable security requirements
+- [`docs/threat-model.md`](docs/threat-model.md): data-flow diagram, trust boundaries and threats
+- [`docs/sdr-report.md`](docs/sdr-report.md): security design review and follow-up
