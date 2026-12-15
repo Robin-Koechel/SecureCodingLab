@@ -1,0 +1,23 @@
+info:
+  name: Register_User
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: http://localhost:8000/api/register
+  body:
+    type: json
+    data: |-
+      {
+        "email": "alice@x.com",
+        "password": "secret123"
+      }
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

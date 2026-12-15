@@ -104,8 +104,8 @@ R-12 Membership is checked against the database on every request. After a user i
 
 ```text
 R-13 Every SQL statement uses parameter binding. The Semgrep rule local.python.sql.fstring
-     fails CI on query(f"..."), execute(f"...") and $X.execute(f"..."). The SQL-injection
-     login bypass payload from Lab 6 returns 401.
+     fails CI when any part of the SQL passed to query(), execute() or a driver call is an
+     f-string. The SQL-injection login bypass payloads from Lab 6 return 401.
 R-14 Monetary amounts are Decimal, greater than 0, at most 10000.00, and have at most
      2 decimal places. NaN, Infinity, 0, negative and over-limit values return 422.
 R-15 currency is one of EUR, USD, GBP. Any other value returns 422 and causes no outbound

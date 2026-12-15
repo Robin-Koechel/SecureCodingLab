@@ -39,10 +39,12 @@ def add_expense(
 
     execute(
         "INSERT INTO expenses(group_id, amount, payer, payer_email, description) "
-        f"VALUES ({group_id}, {amount}, '{payer}', '{payer_email}', '{description}')"
+        "VALUES (?, ?, ?, ?, ?)",
+        # sqlite3 cannot bind Decimal; the REAL column converts the string
+        (group_id, str(amount), payer, payer_email, description),
     )
     members = query(
-        f"SELECT COUNT(*) AS n FROM memberships WHERE group_id = {group_id}"
+        "SELECT COUNT(*) AS n FROM memberships WHERE group_id = ?", (group_id,)
     )[0]["n"]
     share = amount / members if members else 0
     return {"expense_added": True, "share_owed_per_member": share}
@@ -51,7 +53,7 @@ def add_expense(
 @router.get("/groups/{group_id}/expenses")
 def list_expenses(group_id: GroupId, authorization: str = Header(default=None)):
     require_user(authorization)
-    return query(f"SELECT * FROM expenses WHERE group_id = {group_id}")
+    return query("SELECT * FROM expenses WHERE group_id = ?", (group_id,))
 
 
 @router.post("/groups/{group_id}/receipt")

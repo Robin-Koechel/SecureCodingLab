@@ -45,7 +45,7 @@ def query(sql, params=None):
     conn = get_conn()
     try:
         cur = conn.cursor()
-        # params is accepted but callers often pass pre-built strings — see expenses
+        # sql must be a constant string; values go into params (Semgrep rejects f-strings)
         cur.execute(sql, params or ())
         return [dict(r) for r in cur.fetchall()]
     finally:
