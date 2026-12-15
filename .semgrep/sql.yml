@@ -1,0 +1,19 @@
+rules:
+  - id: local.python.sql.fstring
+    languages: [python]
+    message: "Use parameter binding instead of interpolating values into SQL."
+    severity: ERROR
+    patterns:
+      # The driver calls and the query()/execute() wrappers from app/db.py
+      - pattern-either:
+          - pattern: query($SQL, ...)
+          - pattern: execute($SQL, ...)
+          - pattern: $X.query($SQL, ...)
+          - pattern: $X.execute($SQL, ...)
+          - pattern: $X.executemany($SQL, ...)
+          - pattern: $X.executescript($SQL, ...)
+      # Unlike a plain query(f"..."), this also matches an f-string that is only
+      # one piece of the SQL: query("SELECT ... " f"WHERE id = {x}")
+      - metavariable-pattern:
+          metavariable: $SQL
+          pattern: f"..."

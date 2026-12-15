@@ -1,3 +1,24 @@
+# Task 6
+## Added
+### Security
+- Semgrep rule `local.python.sql.fstring` (`.semgrep/sql.yml`): fails when any part of the SQL passed to `query()`, `execute()` or a driver call is an f-string. The example rule from the assignment missed 2 of our 10 f-string queries, because their SQL is joined from several string pieces
+
+### CI
+- `semgrep` job with a pinned Semgrep version
+
+### Tests
+- `tests/test_sqli.py`: replays the login bypass payloads from `docs/lab6.md`
+
+### Documentation
+- `docs/lab6.md`: SQL injection evidence from the starter and from the Task 5 code
+- `docs/API_request_collection`: Bruno requests for register and the login injection
+
+## Changed
+- All f-string SQL in `auth.py`, `groups.py` and `expenses.py` uses parameter binding (`settlements.py` already did)
+- **API:** login returns the same 401 for an unknown email and a wrong password (previously 404 and 401)
+- `SECURITY.md`: R-13 describes what the Semgrep rule matches
+- Threat model: T-18 marked as fixed, T-06 as partially fixed
+
 # Task 5
 ## Added
 ### Security
