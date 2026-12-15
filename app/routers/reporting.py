@@ -4,23 +4,33 @@
 
 
 import os
-import pickle
 
-from fastapi import APIRouter, Body, Header
+from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import Response
+from pydantic import ValidationError
 
-from app.models import GroupId
+from app.models import MAX_REPORT_BYTES, GroupId, ReportIn
 from app.security import current_user
 
 router = APIRouter()
 
 
 @router.post("/reports/import")
-def import_report(data: bytes = Body(...), authorization: str = Header(default=None)):
-    """Import a serialized expense report produced by the desktop export tool."""
+async def import_report(request: Request, authorization: str = Header(default=None)):
+    """Validate a JSON expense report and count its rows (nothing is stored yet)."""
     current_user(authorization)
-    report = pickle.loads(data)
-    return {"imported_rows": len(report.get("expenses", []))}
+    # Stop reading at the cap instead of loading an oversized body into memory.
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_REPORT_BYTES:
+            raise HTTPException(status_code=413, detail="report larger than 1 MB")
+    try:
+        report = ReportIn.model_validate_json(bytes(body))
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors()) from exc
+    return {"imported_rows": len(report.expenses)}
 
 
 @router.get("/receipts/{name}")
