@@ -136,7 +136,7 @@ the control and its test are merged.
 | T-17 | T, R | **Payer spoofing and homoglyph identities.** `payer` and `payer_email` are free text, so expenses can be attributed to people outside the group or to look-alike names (`аlice` with Cyrillic `а`). | `expenses.py::add_expense` | Mitigate | The payer must be a current member, identifiers follow an allowlist, and `payer_email` is dropped from the request. | R-17 | Partially fixed (Task 5: ASCII allowlist rejects homoglyphs; membership check and dropping `payer_email` follow) |
 | T-40 | I, T | **Global balances leak across groups and mix debts** (SDR F-01). `users.balance_cents` is one number per user, so `/groups/{id}/balances` shows money owed in other groups, and a settlement in G can cancel a debt from H. | `app/db.py` (users table), `settlements.py::settle`, `::balances` | Mitigate | Drop the global column. Balances are derived per group from that group's expenses and settlements, so there is no second copy of state that can drift. | R-28, R-07 | Open |
 | T-41 | T, R | **A member invents debts** (SDR F-02). Mallory records "Mallory paid 10000", every other member now owes her, and nobody can prove who entered it. | `expenses.py::add_expense` | Mitigate (trace) + **Accept** (residual) | `created_by` is stored from the token and every expense writes an audit record. A group is a circle of people who know each other. Requiring the payer to confirm would need a pending/confirmed state machine for little gain. The residual risk is accepted: disputes are resolved socially using the audit trail. | R-17 | Open |
-| T-42 | T | **Report import bypasses business rules** (SDR F-03). Removing pickle alone leaves a JSON path that writes expenses without the `Money`, empty-group and payer checks. | `reporting.py::import_report` | Mitigate | Every row goes through the same domain types and membership checks as `POST /expenses`, with at most 500 rows, all-or-nothing in one transaction. | R-22, R-14 – R-17 | Open |
+| T-42 | T | **Report import bypasses business rules** (SDR F-03). Removing pickle alone leaves a JSON path that writes expenses without the `Money`, empty-group and payer checks. | `reporting.py::import_report` | Mitigate | Every row goes through the same domain types and membership checks as `POST /expenses`, with at most 500 rows, all-or-nothing in one transaction. | R-22, R-14 – R-17 | Partially fixed (Task 7: every row passes the `POST /expenses` input checks; rows are not stored yet) |
 
 ### 2.4 API ↔ Database (TB2)
 
@@ -149,8 +149,8 @@ the control and its test are merged.
 
 | ID | STRIDE | Threat | Where (today) | Response | Reason | Req | Status |
 |---|---|---|---|---|---|---|---|
-| T-20 | T, E | **Path traversal on upload.** The filename `../../../../tmp/x` writes outside `uploads/` (can overwrite code or config). | `expenses.py::upload_receipt` (`os.path.join(UPLOAD_DIR, file.filename)`) | Mitigate | Server-generated name (UUID + allowlisted extension). The client filename is never used as a path. | R-20 | Open |
-| T-21 | T, E | **Tar slip.** A `.tar` with `../` or absolute member names is unpacked anywhere via `extractall`. | `expenses.py::upload_receipt` | **Eliminate** | Archives are rejected outright. A receipt is a single image or PDF, so there is no user need for archives. Confined extraction would add member-name, symlink, size and count checks for zero benefit. | R-20 | Open |
+| T-20 | T, E | **Path traversal on upload.** The filename `../../../../tmp/x` writes outside `uploads/` (can overwrite code or config). | `expenses.py::upload_receipt` (`os.path.join(UPLOAD_DIR, file.filename)`) | Mitigate | Server-generated name (UUID + allowlisted extension). The client filename is never used as a path. | R-20 | Fixed (Task 7: server-generated name) |
+| T-21 | T, E | **Tar slip.** A `.tar` with `../` or absolute member names is unpacked anywhere via `extractall`. | `expenses.py::upload_receipt` | **Eliminate** | Archives are rejected outright. A receipt is a single image or PDF, so there is no user need for archives. Confined extraction would add member-name, symlink, size and count checks for zero benefit. | R-20 | Fixed (Task 7: extraction code removed, tars disguised as PDFs rejected) |
 | T-22 | D | **Disk or memory exhaustion via huge uploads.** `file.file.read()` reads the whole body into memory. | `expenses.py::upload_receipt` | Mitigate | 5 MB cap enforced while streaming, returning 413. | R-20 | Fixed (Task 5: 5 MB cap on bytes actually read, 413) |
 | T-23 | I | **Path traversal on download.** `GET /api/receipts/../../app/config.py` reads arbitrary files, anonymously. | `reporting.py::get_receipt` | Mitigate | Look receipts up by DB id (not name), check membership, and resolve the path with a confinement check. Unknown receipts return 404. | R-21 | Open |
 | T-24 | T, I | **Stored XSS via receipts.** Any non-PNG receipt is served as `text/html`, so an uploaded HTML file runs script in the API's origin. | `reporting.py::get_receipt` | Mitigate | Upload allowlist (magic bytes), and download as `application/octet-stream` with `Content-Disposition: attachment` and `nosniff`. | R-20, R-21, R-26 | Partially fixed (Task 5: magic-byte upload allowlist; safe download headers follow in Task 11) |
@@ -159,7 +159,7 @@ the control and its test are merged.
 
 | ID | STRIDE | Threat | Where (today) | Response | Reason | Req | Status |
 |---|---|---|---|---|---|---|---|
-| T-25 | E | **Remote code execution via pickle.** `pickle.loads` on request data runs `__reduce__` payloads (proven in `docs/lab7.md`). | `reporting.py::import_report` | **Eliminate** (pickle) + Mitigate (import) | Pickle is removed. The import is kept as JSON validated against a Pydantic schema, with a 1 MB cap, members only. JSON parsing cannot instantiate classes. | R-22, R-08 | Open |
+| T-25 | E | **Remote code execution via pickle.** `pickle.loads` on request data runs `__reduce__` payloads (proven in `docs/lab7.md`). | `reporting.py::import_report` | **Eliminate** (pickle) + Mitigate (import) | Pickle is removed. The import is kept as JSON validated against a Pydantic schema, with a 1 MB cap, members only. JSON parsing cannot instantiate classes. | R-22, R-08 | Fixed (Task 7: JSON only; the members-only check follows with R-08) |
 
 ### 2.7 API → FX service (TB4)
 
@@ -209,7 +209,7 @@ the control and its test are merged.
 
 | ID | STRIDE | Threat | Where (today) | Response | Reason | Req | Status |
 |---|---|---|---|---|---|---|---|
-| T-37 | D | **Request flooding / oversized bodies** on import and other endpoints. | `reporting.py::import_report`, global | Mitigate | Body caps (1 MB import, 5 MB receipt), login throttle (T-07), and timeouts on all outbound calls. A general per-IP limiter for all endpoints is not part of this decision (see open questions). | R-06, R-20, R-22, R-23 | Open |
+| T-37 | D | **Request flooding / oversized bodies** on import and other endpoints. | `reporting.py::import_report`, global | Mitigate | Body caps (1 MB import, 5 MB receipt), login throttle (T-07), and timeouts on all outbound calls. A general per-IP limiter for all endpoints is not part of this decision (see open questions). | R-06, R-20, R-22, R-23 | Partially fixed (receipt cap in Task 5, import cap in Task 7) |
 
 ### 2.12 Supply chain and CI
 

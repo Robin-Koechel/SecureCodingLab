@@ -2,7 +2,7 @@
 #
 
 import os
-import tarfile
+import uuid
 from decimal import Decimal
 from typing import Annotated
 
@@ -63,15 +63,12 @@ def upload_receipt(group_id: GroupId, file: Annotated[UploadFile, File()]):
     if len(content) > MAX_RECEIPT_BYTES:
         raise HTTPException(status_code=413, detail="receipt larger than 5 MB")
     # Type: decided by magic bytes, not by the client's filename or Content-Type.
-    if sniff_receipt_type(content[:8]) is None:
+    kind = sniff_receipt_type(content[:512])
+    if kind is None:
         raise HTTPException(status_code=422, detail="receipt must be PNG, JPEG or PDF")
 
-    # receipts stored under whatever name the client provides
-    path = os.path.join(UPLOAD_DIR, file.filename)  # ty: ignore[no-matching-overload]
-    with open(path, "wb") as f:
+    # The server picks the name; the client's filename never becomes part of a path.
+    name = f"{uuid.uuid4().hex}.{kind}"
+    with open(os.path.join(UPLOAD_DIR, name), "xb") as f:
         f.write(content)
-    if file.filename.endswith(".tar"):  # ty: ignore[missing-union-attribute]
-        # accept an archive of receipts and unpack them
-        with tarfile.open(path) as tar:
-            tar.extractall(UPLOAD_DIR)
-    return {"stored": path}
+    return {"stored": name}

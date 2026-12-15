@@ -1,3 +1,22 @@
+# Task 7
+## Added
+### CI
+- `bandit` job with a pinned version: prints the full report and fails on findings that are not in `.bandit-baseline.json`. The baseline holds 5 open findings, triaged in `docs/lab7.md`
+
+### Tests
+- `tests/test_report_import.py`: pickle payloads are not executed; schema, row and size limits
+- `tests/test_receipts.py`: archives are rejected, the client filename is never used
+
+## Changed
+### Security
+- **API:** `POST /api/reports/import` accepts schema-checked JSON instead of pickle, at most 1 MB (413) and 500 rows (422). It still only counts the rows
+- Receipt archives are no longer unpacked. Tar files disguised as PDFs passed the Task 5 type check and are now rejected (422)
+- **API:** receipts are stored under a server-generated name, which the upload returns as `stored` (previously a path containing the client's filename)
+
+### Documentation
+- `docs/lab7.md`: rewritten with evidence from Python 3.9.6 and 3.15, the archive policy and the Bandit triage. Corrects the old claim that the pickle payload is sent in the URL
+- Threat model: T-20, T-21 and T-25 marked as fixed, T-37 and T-42 as partially fixed
+
 # Task 6
 ## Added
 ### Security

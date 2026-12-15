@@ -194,8 +194,8 @@ R-27 CI runs with permissions: contents: read, every third-party action is pinne
 | R-13 | `tests/test_sqli.py`, Semgrep CI job |
 | R-14 – R-17, R-20 (size/type) | `tests/test_validation.py` (exists since Task 5), `tests/test_money.py` (Hypothesis, planned) |
 | R-18, R-19, R-28 | `tests/test_settlements.py`, `tests/test_balances.py` |
-| R-20, R-21 | `tests/test_receipts.py` |
-| R-22 | `tests/test_report_import.py` |
+| R-20, R-21 | `tests/test_receipts.py` (R-20 exists since Task 7, R-21 planned) |
+| R-22 | `tests/test_report_import.py` (format, size and row checks exist since Task 7; storing rows planned) |
 | R-23 | `tests/test_fx.py` (FX client mocked) |
 | R-24, R-25 | `tests/test_errors.py`, `tests/test_logging.py` |
 | R-29 | `tests/test_validation.py::test_validation_error_does_not_echo_input` |

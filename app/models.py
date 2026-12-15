@@ -102,6 +102,15 @@ class RefundIn(_Request):
     amount: Money
 
 
+# Report import: the raw body is capped before it is parsed
+MAX_REPORT_BYTES = 1024 * 1024
+MAX_REPORT_ROWS = 500
+
+
+class ReportIn(_Request):
+    expenses: Annotated[list[ExpenseIn], Field(max_length=MAX_REPORT_ROWS)]
+
+
 # Receipt uploads (checked in the handler, since the bytes are not a JSON schema)
 MAX_RECEIPT_BYTES = 5 * 1024 * 1024
 RECEIPT_MAGIC = {
@@ -112,7 +121,13 @@ RECEIPT_MAGIC = {
 
 
 def sniff_receipt_type(head: bytes) -> str | None:
-    """Return the receipt type from its magic bytes, or None if not allowed."""
+    """Return the receipt type from its magic bytes, or None if not allowed.
+
+    Needs the first 512 bytes: a tar starts with its first member's name, so a
+    member called "%PDF-x" looks like a PDF until the tar signature is checked.
+    """
+    if head[257:262] == b"ustar":
+        return None
     for magic, kind in RECEIPT_MAGIC.items():
         if head.startswith(magic):
             return kind
