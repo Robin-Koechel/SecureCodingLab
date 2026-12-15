@@ -1,3 +1,52 @@
+# Task 6
+## Added
+### Security
+- Semgrep rule `local.python.sql.fstring` (`.semgrep/sql.yml`): fails when any part of the SQL passed to `query()`, `execute()` or a driver call is an f-string. The example rule from the assignment missed 2 of our 10 f-string queries, because their SQL is joined from several string pieces
+
+### CI
+- `semgrep` job with a pinned Semgrep version
+
+### Tests
+- `tests/test_sqli.py`: replays the login bypass payloads from `docs/lab6.md`
+
+### Documentation
+- `docs/lab6.md`: SQL injection evidence from the starter and from the Task 5 code
+- `docs/API_request_collection`: Bruno requests for register and the login injection
+
+## Changed
+- All f-string SQL in `auth.py`, `groups.py` and `expenses.py` uses parameter binding (`settlements.py` already did)
+- **API:** login returns the same 401 for an unknown email and a wrong password (previously 404 and 401)
+- `SECURITY.md`: R-13 describes what the Semgrep rule matches
+- Threat model: T-18 marked as fixed, T-06 as partially fixed
+
+# Task 5
+## Added
+### Security
+- Request models in `app/models.py` for every POST endpoint (expenses, settlements, groups, register/login, admin refund). Unknown fields are rejected and models are frozen
+  - `Money`: `Decimal`, > 0, ≤ 10000.00, at most 2 decimal places; NaN and Infinity are rejected
+  - `Currency`: closed `Literal["EUR", "USD", "GBP"]`, so only these values can reach the FX URL
+  - Names and descriptions: ASCII allowlist, which blocks homoglyphs (Cyrillic `а`) and control characters by construction
+  - Emails: `EmailStr`, ASCII only, at most 254 characters
+  - Passwords: 8–128 characters with no control characters; other characters are deliberately not restricted
+  - `GroupId` path parameter: positive 32-bit integer
+- Receipt uploads: 5 MB cap on the bytes actually received (413); type decided by magic bytes, PNG/JPEG/PDF only (422)
+- Validation errors (422) no longer echo the rejected input. Previously a NaN/Infinity amount caused a 500, and a rejected password was sent back in the response
+
+### Tests
+- `tests/test_validation.py`: parametrized boundary and abuse cases for amounts, names, descriptions, emails, currencies, group IDs, passwords, request shape and uploads
+- `tests/conftest.py`: every test gets its own temporary database and upload directory
+
+### Dependencies
+- `pydantic[email]` (adds `email-validator`) for `EmailStr`
+
+## Changed
+- **API:** POST endpoints take a JSON body instead of query parameters
+- `SECURITY.md`:
+  - R-14 amount cap lowered to 10000.00
+  - R-17 and R-20 state the concrete allowlists and the size limit
+  - New R-29: 422 responses never echo the rejected input
+- Threat model: T-14, T-17, T-22, T-24, T-26 and T-33 marked as (partially) fixed
+
 # Task 4
 ## Added
 ### Documentation

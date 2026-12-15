@@ -104,18 +104,21 @@ R-12 Membership is checked against the database on every request. After a user i
 
 ```text
 R-13 Every SQL statement uses parameter binding. The Semgrep rule local.python.sql.fstring
-     fails CI on query(f"..."), execute(f"...") and $X.execute(f"..."). The SQL-injection
-     login bypass payload from Lab 6 returns 401.
-R-14 Monetary amounts are Decimal, greater than 0, at most 100000.00, and have at most
+     fails CI when any part of the SQL passed to query(), execute() or a driver call is an
+     f-string. The SQL-injection login bypass payloads from Lab 6 return 401.
+R-14 Monetary amounts are Decimal, greater than 0, at most 10000.00, and have at most
      2 decimal places. NaN, Infinity, 0, negative and over-limit values return 422.
 R-15 currency is one of EUR, USD, GBP. Any other value returns 422 and causes no outbound
      request.
 R-16 Splitting an expense conserves money: the sum of the per-member shares in cents equals
      the expense in cents (property test with Hypothesis). Adding an expense to a group with
      zero members is rejected with 409, and nothing is stored.
-R-17 The payer of an expense must be a current member of the group; otherwise 422. Payer
-     identifiers outside the documented allowlist (length, characters, no control
-     characters or homoglyphs such as Cyrillic "а" U+0430) return 422. Every stored expense
+R-17 The payer of an expense must be a current member of the group; otherwise 422. Names
+     (payer, group name) are 1-40 ASCII characters from [A-Za-z0-9 ._-], starting and ending
+     with a letter or digit. Descriptions are 0-200 characters from [A-Za-z0-9 .,_-]. Emails
+     are valid addresses of at most 254 ASCII characters. Passwords are 8-128 characters
+     of any kind except control characters. Anything else, including homoglyphs such as
+     Cyrillic U+0430 and control characters, returns 422. Every stored expense
      records created_by (the uid from the token, never a parameter) separately from the
      payer, and writes an audit record with actor, group, payer, amount and request_id.
 R-18 A settlement always comes from the authenticated caller (from_user is taken from the
@@ -133,9 +136,10 @@ R-28 Balances are group-scoped. The balances of group G are derived only from G'
 ### Files, imports and outbound calls
 
 ```text
-R-20 Receipt uploads accept only single PNG, JPEG or PDF files, checked by both extension and
-     magic bytes; anything else (including .tar, .zip, .html) returns 422. Bodies over 5 MB
-     return 413. Files are stored under a server-generated name inside uploads/; the client
+R-20 Receipt uploads accept only single PNG, JPEG or PDF files, decided by their magic bytes
+     (the client's filename and Content-Type are not trusted); anything else (including
+     .tar, .zip, .html) returns 422. Files over 5 MB, counted on the bytes actually
+     received, return 413. Files are stored under a server-generated name inside uploads/; the client
      filename never influences the path (an upload named ../../outside.txt does not create a
      file outside uploads/).
 R-21 Receipt downloads require membership of the receipt's group (R-07). They are served as
@@ -160,6 +164,8 @@ R-23 FX calls go only to the configured HTTPS base URL, with a timeout of at mos
 R-24 Unhandled errors return 500 {"detail":"internal error","request_id":"<id>"}. The body
      never contains exception text, a traceback or a filesystem path. The same request_id
      appears in the server log entry for that error. DEBUG is off unless explicitly enabled.
+R-29 A 422 validation response names the field and the reason, but never echoes the
+     rejected input value (it may be a password, and NaN/Infinity cannot be serialized).
 R-25 Logs never contain passwords, tokens or receipt contents (checked with caplog). A user
      value containing \n or \r cannot produce an additional log record.
 R-26 CORS allows only explicitly configured origins, never "*" together with credentials.
@@ -186,11 +192,12 @@ R-27 CI runs with permissions: contents: read, every third-party action is pinne
 | R-05, R-06 | `tests/test_login.py` |
 | R-07 – R-12 | `tests/test_authz.py` (anonymous / non-member / member / owner / sibling-group matrix) |
 | R-13 | `tests/test_sqli.py`, Semgrep CI job |
-| R-14 – R-17 | `tests/test_validation.py` (exists, to be extended), `tests/test_money.py` (Hypothesis) |
+| R-14 – R-17, R-20 (size/type) | `tests/test_validation.py` (exists since Task 5), `tests/test_money.py` (Hypothesis, planned) |
 | R-18, R-19, R-28 | `tests/test_settlements.py`, `tests/test_balances.py` |
 | R-20, R-21 | `tests/test_receipts.py` |
 | R-22 | `tests/test_report_import.py` |
 | R-23 | `tests/test_fx.py` (FX client mocked) |
 | R-24, R-25 | `tests/test_errors.py`, `tests/test_logging.py` |
+| R-29 | `tests/test_validation.py::test_validation_error_does_not_echo_input` |
 | R-26 | `tests/test_headers.py` |
 | R-27 | CI workflow, branch protection, zizmor |
